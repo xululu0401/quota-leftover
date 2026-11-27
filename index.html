@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>名额的零头</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f0e8; color: #2a2620; line-height: 1.6; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 20px 14px 40px; }
+  h1 { font-size: 26px; letter-spacing: 1px; }
+  .lead { color: #5a5246; font-size: 14px; margin: 4px 0 14px; }
+  .card { background: #fffdf8; border-radius: 10px; padding: 14px; border: 1px solid #e0d7c6; margin-bottom: 14px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+  label { font-size: 12px; color: #5a5246; display: block; overflow-wrap: anywhere; }
+  input, select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #c9bda7; border-radius: 6px; width: 100%; min-width: 0; background: #fff; font-variant-numeric: tabular-nums; }
+  .bad { border-color: #b3362b !important; background: #fff0ed !important; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 6px; border: 1px solid #7a4a1e; background: #7a4a1e; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #7a4a1e; }
+  button.x { padding: 4px 8px; background: #fff; color: #8a3a2e; border-color: #dcbcb4; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .err { display: none; background: #fff0ed; border: 1px solid #ecb4aa; color: #8e2318; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  .muted { color: #6c6356; font-size: 12px; overflow-wrap: anywhere; }
+  .top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.3fr); gap: 8px 10px; }
+  .methods { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .methods label { display: flex; align-items: flex-start; gap: 6px; border: 1px solid #e0d7c6; border-radius: 8px; padding: 7px 9px; cursor: pointer; flex: 1 1 200px; min-width: 0; font-size: 13px; color: #2a2620; }
+  .methods label.on { border-color: #7a4a1e; background: #fbf1e3; }
+  .methods input { width: auto; margin-top: 4px; flex: none; }
+  .methods small { display: block; color: #6c6356; font-size: 12px; }
+  .sheet { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .sheet th { font-size: 12px; color: #5a5246; font-weight: 500; text-align: left; padding: 0 4px 4px; }
+  .sheet td { padding: 3px 4px; vertical-align: middle; }
+  .sheet col.c-name { width: 40%; } .sheet col.c-n { width: 32%; } .sheet col.c-me { width: 14%; } .sheet col.c-x { width: 14%; }
+  .sheet td.me, .sheet td.del { text-align: center; } .sheet td.me input { width: 18px; height: 18px; }
+  .head { background: #3b2a1a; color: #f7efe2; border-color: #3b2a1a; }
+  .head h2 { color: #d9c3a3; font-weight: 500; }
+  #big { font-size: 17px; overflow-wrap: anywhere; }
+  #facts { margin: 10px 0 0 18px; font-size: 13px; } #facts li { margin: 3px 0; overflow-wrap: anywhere; }
+  .tbl { overflow-x: auto; } table.t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { border-bottom: 1px solid #ece4d6; padding: 6px 7px; text-align: right; white-space: nowrap; }
+  table.t th:first-child, table.t td:first-child { text-align: left; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  table.t th.main, table.t td.main { background: #fbf1e3; font-weight: 600; }
+  table.t td.diff { color: #a1361f; }
+  table.t tr.sum td { font-weight: 600; border-top: 2px solid #d6cab4; }
+  table.t td.off { color: #a1361f; font-weight: 600; }
+  table.t tr.mine td:first-child::after { content: " ★"; color: #c27a12; }
+  #frac .fr { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) 4.2em; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+  #frac .fr .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #frac .fr .bar { height: 16px; background: #efe7d8; border-radius: 4px; position: relative; overflow: hidden; }
+  #frac .fr .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #c9bda7; }
+  #frac .fr.got .bar i { background: #c27a12; }
+  #frac .fr .v { text-align: right; font-variant-numeric: tabular-nums; }
+  #scan td.drop { background: #fde3dc; color: #a1361f; font-weight: 600; }
+  #scan tr.cur td { background: #fbf1e3; font-weight: 600; }
+  .sug { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; } .sug span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sug button { flex: none; }
+  @media (max-width: 640px) { h1 { font-size: 22px; } .top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .top .wide { grid-column: 1 / -1; } #frac .fr { grid-template-columns: minmax(0, 5em) minmax(0, 1fr) 3.8em; }
+    table.t { font-size: 12px; } table.t th, table.t td { padding: 5px 3px; } table.t th { white-space: normal; word-break: keep-all; vertical-align: bottom; line-height: 1.3; } table.t th:first-child, table.t td:first-child { max-width: 64px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>名额的零头</h1>
+  <p class="lead">几个组按人数分名额，按比例一算总带小数，四舍五入加起来又对不上总数。把每组多少人和总共几个名额填进来，看三种常见分法各怎么分、零头落到谁头上、总名额多一个少一个会怎样，以及你这组再多几个人能多一个名额。</p>
+
+  <div class="card">
+    <div class="top">
+      <div class="wide"><label for="label">这次分的是什么（可空）</label><input id="label" maxlength="40"></div>
+      <div><label for="seats">总名额（个）</label><input id="seats" inputmode="numeric"></div>
+      <div><label for="unit">按什么数</label><input id="unit" maxlength="4" placeholder="人"></div>
+      <div class="wide"><label>预设（虚构例子）</label><div class="row" id="presets" style="margin-top:2px"></div></div>
+    </div>
+    <div class="methods" id="methods"></div>
+  </div>
+
+  <div class="card">
+    <h2>各组（一组一行；★ = 我这组，可不选）</h2>
+    <table class="sheet">
+      <colgroup><col class="c-name"><col class="c-n"><col class="c-me"><col class="c-x"></colgroup>
+      <thead><tr><th>组名（可空）</th><th id="nHead">人数</th><th style="text-align:center">★</th><th></th></tr></thead>
+      <tbody id="sheet"></tbody>
+    </table>
+    <div class="row"><button id="addRow" class="ghost">加一组</button><button id="noMine" class="ghost">不选我这组</button><span class="muted">最多 12 组。填 0 = 这组不参与分。</span></div>
+  </div>
+
+  <div class="err" id="error"></div>
+
+  <div id="out">
+    <div class="card head">
+      <h2 id="title">结论</h2>
+      <div id="big"></div>
+      <ul id="facts"></ul>
+    </div>
+
+    <div class="card">
+      <h2>三种分法并排（底色那一列是你选的；红字 = 这组在三种分法里不一样）</h2>
+      <div class="tbl"><table class="t" id="cmp"></table></div>
+      <p class="muted" style="margin-top:6px">「应得」= 总名额 × 这组占比，保留两位小数。「四舍五入」只是对照，合计红字表示它和总名额对不上。</p>
+    </div>
+
+    <div class="card">
+      <h2>零头给了谁（最大余数法：先给整数，剩下的按小数部分从大到小补）</h2>
+      <div id="frac"></div>
+      <p class="muted" id="fracNote" style="margin-top:6px"></p>
+    </div>
+
+    <div class="card">
+      <h2 id="scanTitle">总名额多几个、少几个</h2>
+      <div class="tbl"><table class="t" id="scan"></table></div>
+      <p class="muted" style="margin-top:6px">红格 = 总名额比上一行多 1 个，这组反而少了。底色行是现在的总名额。</p>
+    </div>
+
+    <div class="card" id="sugCard">
+      <h2>改一处试试（点了直接改上面的输入）</h2>
+      <div id="sugs"></div>
+    </div>
+
+    <div class="card">
+      <h2>带走</h2>
+      <div class="row">
+        <button id="dlPNG">结果卡 PNG</button><button id="dlCSV" class="ghost">表格 CSV</button><button id="dlMD" class="ghost">文字 MD</button><button id="dlJSON" class="ghost">备份 JSON</button>
+        <button id="reset" class="ghost">恢复默认</button>
+      </div>
+      <p class="muted" style="margin-top:8px">填的内容会自动存在这台设备的浏览器里，刷新后还在。</p>
+    </div>
+
+    <div class="card">
+      <h2>这页怎么算的、不管什么</h2>
+      <p class="muted">应得 = 总名额 × 这组数量 ÷ 全部数量。最大余数：每组先拿应得的整数部分，剩下的名额按小数部分从大到小一组补一个。最高平均数：一个一个发，每次给「数量 ÷（已得 + 1）」最大的组。奇数除数：每次给「数量 ÷（2 × 已得 + 1）」最大的组。并列时（这是本页的设计选择）数量多的组先得，再按表里靠前。所有比较用整数精确算，不受小数误差影响。「再多几个就多一个名额」只改你这组、其他组不变。<br>不管的：任何真实选举法或配额规则、参与门槛（如不到 5% 不分）、保底名额、两级分配；也不判断哪种分法更公平。默认和预设都是虚构的例子。</p>
+    </div>
+  </div>
+</div>
+
+  <script>
+/* 名额的零头 · 计算核心（浏览器挂 window.AppCore，Node 用 module.exports）
+ * 一个总名额按各组人数分：最大余数 / 最高平均数 / 奇数除数三种分法对照，
+ * 零头给了谁、总名额加减几个会怎样、我这组再多几人能多一个。全部用 BigInt 整数精确比较。 */
+(function (root) {
+  'use strict';
+  const big = (x) => (typeof x === 'bigint' ? x : BigInt(x));
+  const group = (s) => String(s).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const nn = (b) => group(b.toString());
+  /* 分数 a/b（b>0）四舍五入到 k 位小数的字符串（半数进位） */
+  function dec(a, b, k) {
+    a = big(a); b = big(b); const m = 10n ** BigInt(k);
+    const v = (2n * a * m + b) / (2n * b);
+    const s = v.toString().padStart(k + 1, '0');
+    return k ? group(s.slice(0, s.length - k)) + '.' + s.slice(s.length - k) : group(s);
+  }
+  function pct(a, b) {
+    a = big(a); b = big(b);
+    const s = dec(a * 100n, b, 1);
+    if (a > 0n && s === '0.0') return '<0.1%';
+    if (a < b && s === '100.0') return '>99.9%';
+    return s + '%';
+  }
+
+  /* —— 输入定义 —— */
+  const MAX_GROUPS = 12, MAX_N = 10000000, MAX_S = 500;
+  const METHODS = [
+    { id: 'ham', name: '最大余数', note: '先按比例给整数，剩下的按小数部分从大到小补' },
+    { id: 'dh', name: '最高平均数', note: '一个一个发，每次给「人数 ÷（已得 + 1）」最大的组，偏向大组' },
+    { id: 'sl', name: '奇数除数', note: '一个一个发，每次给「人数 ÷（2 × 已得 + 1）」最大的组，大小组更均衡' },
+  ];
+  const MID = METHODS.map((m) => m.id);
+  const MNAME = { ham: '最大余数', dh: '最高平均数', sl: '奇数除数' };
+  const g = (name, n) => ({ name, n: String(n) });
+  const DEFAULT = {
+    label: '一家 100 人的公司选年会代表', unit: '人', seats: '15', method: 'ham', mine: '4',
+    groups: [g('研发', 46), g('销售', 31), g('运营', 12), g('行政', 7), g('财务', 4)],
+  };
+  const PRESETS = [
+    ['默认：100 人选 15 个代表', DEFAULT],
+    ['按票数分 10 个席位', { label: '四份名单按票数分 10 个席位', unit: '票', seats: '10', method: 'dh', mine: '3',
+      groups: [g('甲名单', 41200), g('乙名单', 28700), g('丙名单', 19300), g('丁名单', 10800)] }],
+    ['评优名额按部门', { label: '8 个评优名额按 6 个部门人数分', unit: '人', seats: '8', method: 'ham', mine: '0',
+      groups: [g('一部', 23), g('二部', 19), g('三部', 17), g('四部', 11), g('五部', 9), g('六部', 6)] }],
+    ['刚好除得尽', { label: '三栋楼按户数分 6 个代表', unit: '户', seats: '6', method: 'sl', mine: '',
+      groups: [g('1 号楼', 120), g('2 号楼', 80), g('3 号楼', 40)] }],
+  ];
+
+  /* —— 校验 —— */
+  function intOf(raw) {
+    const t = String(raw == null ? '' : raw).trim().replace(/[,，\s]/g, '');
+    if (t === '') return { empty: true };
+    if (!/^\d+$/.test(t)) return { bad: true };
+    return { v: BigInt(t) };
+  }
+  function parse(s) {
+    const errs = [];
+    const e = (f, m) => errs.push({ f, m });
+    if (!s || typeof s !== 'object' || !Array.isArray(s.groups)) return { errs: [{ f: '', m: '数据格式不对。' }] };
+    const label = String(s.label == null ? '' : s.label);
+    if ([...label].length > 20) e('label', '表名最多 20 个字。');
+    let unit = String(s.unit == null ? '' : s.unit).trim();
+    if ([...unit].length > 2) e('unit', '单位最多 2 个字（人、票、户……）。');
+    if (unit === '') unit = '人';
+    const st = intOf(s.seats);
+    let S = null;
+    if (st.empty) e('seats', '总名额没填。');
+    else if (st.bad || st.v < 1n || st.v > BigInt(MAX_S)) e('seats', '总名额要是 1–' + MAX_S + ' 的整数。');
+    else S = st.v;
+    const method = MID.includes(s.method) ? s.method : null;
+    if (!method) e('method', '分法没选。');
+    if (!s.groups.length) e('', '至少填一组。');
+    if (s.groups.length > MAX_GROUPS) e('', '最多 ' + MAX_GROUPS + ' 组。');
+    const groups = [];
+    s.groups.slice(0, MAX_GROUPS).forEach((r, i) => {
+      const id = 'g' + i + '-';
+      const name = String(r && r.name != null ? r.name : '').trim();
+      if ([...name].length > 12) e(id + 'name', '第 ' + (i + 1) + ' 组的名字最多 12 个字。');
+      const p = intOf(r && r.n);
+      let n = null;
+      if (p.empty) e(id + 'n', '第 ' + (i + 1) + ' 组的数量没填。');
+      else if (p.bad || p.v > BigInt(MAX_N)) e(id + 'n', '第 ' + (i + 1) + ' 组的数量要是 0–' + group(MAX_N) + ' 的整数。');
+      else n = p.v;
+      groups.push({ i, name: name || '第 ' + (i + 1) + ' 组', n });
+    });
+    let mine = null;
+    const mt = String(s.mine == null ? '' : s.mine).trim();
+    if (mt !== '') {
+      if (!/^\d+$/.test(mt) || Number(mt) >= Math.min(s.groups.length, MAX_GROUPS)) e('mine', '「我这组」选的组不存在。');
+      else mine = Number(mt);
+    }
+    if (!errs.length && groups.every((x) => x.n === 0n)) e('', '所有组都是 0，没法按比例分。');
+    return { errs, label, unit, S, method, groups, mine };
+  }
+
+  /* —— 三种分法 —— 输入 xs: BigInt[]，S: BigInt。返回 { seats: BigInt[], tie: bool } */
+  function hamilton(xs, S) {
+    const P = xs.reduce((a, b) => a + b, 0n);
+    const seats = xs.map((x) => (S * x) / P);
+    const left = S - seats.reduce((a, b) => a + b, 0n);
+    const order = xs.map((x, i) => ({ i, x, r: (S * x) % P })).filter((o) => o.x > 0n)
+      .sort((a, b) => (a.r !== b.r ? (a.r > b.r ? -1 : 1) : a.x !== b.x ? (a.x > b.x ? -1 : 1) : a.i - b.i));
+    const L = Number(left);
+    for (let j = 0; j < L; j++) seats[order[j].i] += 1n;
+    /* 并列决定了零头：最后一个拿到的与第一个没拿到的余数相同 */
+    const tie = L > 0 && L < order.length && order[L - 1].r === order[L].r;
+    return { seats, tie, left, order };
+  }
+  function divisor(xs, S, kind) {
+    const seats = xs.map(() => 0n);
+    const den = (s) => (kind === 'dh' ? s + 1n : 2n * s + 1n);
+    /* a/da 与 b/db 比大小：a*db vs b*da */
+    const better = (i, j) => {
+      const l = xs[i] * den(seats[j]), r = xs[j] * den(seats[i]);
+      if (l !== r) return l > r;
+      if (xs[i] !== xs[j]) return xs[i] > xs[j];
+      return i < j;
+    };
+    const pick = () => { let b = -1; for (let i = 0; i < xs.length; i++) if (xs[i] > 0n && (b < 0 || better(i, b))) b = i; return b; };
+    let lastW = -1, lastQ = null;
+    for (let t = 0n; t < S; t++) {
+      const b = pick();
+      lastW = b; lastQ = { n: xs[b], d: den(seats[b]) };
+      seats[b] += 1n;
+    }
+    /* 下一个名额的最大商若与最后一个发出去的商相等且是别的组 → 并列决定了结果 */
+    const nb = pick();
+    const tie = nb >= 0 && nb !== lastW && xs[nb] * lastQ.d === lastQ.n * den(seats[nb]);
+    return { seats, tie };
+  }
+  function allocate(xs, S, m) { return m === 'ham' ? hamilton(xs, S) : divisor(xs, S, m); }
+
+  /* 我这组 i：其他组不变，最少再多几人能多 1 个、最少少几人会掉 1 个（二分；单调性由测试检查） */
+  function seatsOf(xs, S, m, i, v) { const ys = xs.slice(); ys[i] = v; if (ys.every((y) => y === 0n)) return 0n; return allocate(ys, S, m).seats[i]; }
+  function gainNeed(xs, S, m, i) {
+    const cur = seatsOf(xs, S, m, i, xs[i]);
+    if (cur >= S) return { cur, need: null, why: 'all' };
+    const cap = BigInt(MAX_N);
+    if (seatsOf(xs, S, m, i, cap) <= cur) return { cur, need: null, why: 'cap' };
+    let lo = xs[i], hi = cap; /* seats(lo) = cur，seats(hi) > cur */
+    while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (seatsOf(xs, S, m, i, mid) > cur) hi = mid; else lo = mid; }
+    return { cur, need: hi - xs[i], to: hi, next: seatsOf(xs, S, m, i, hi) };
+  }
+  function loseNeed(xs, S, m, i) {
+    const cur = seatsOf(xs, S, m, i, xs[i]);
+    if (cur === 0n) return { cur, need: null, why: 'zero' };
+    let lo = 0n, hi = xs[i]; /* seats(hi) = cur，找最大的 v < x 使 seats(v) < cur */
+    if (seatsOf(xs, S, m, i, 0n) >= cur) return { cur, need: null, why: 'never' };
+    while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (seatsOf(xs, S, m, i, mid) < cur) lo = mid; else hi = mid; }
+    return { cur, need: xs[i] - lo, to: lo, next: seatsOf(xs, S, m, i, lo) };
+  }
+
+  /* 总名额多 1 个、某组反而少 1 个（阿拉巴马悖论）：扫描 1..top */
+  function paradoxes(xs, m, top) {
+    const out = [];
+    let prev = allocate(xs, 1n, m).seats;
+    for (let s = 2n; s <= top; s++) {
+      const cur = allocate(xs, s, m).seats;
+      xs.forEach((_, i) => { if (cur[i] < prev[i]) out.push({ from: s - 1n, to: s, i, a: prev[i], b: cur[i] }); });
+      prev = cur;
+    }
+    return out;
+  }
+
+  function calculate(s) {
+    const P = parse(s);
+    if (P.errs.length) return { ok: false, errs: P.errs };
+    const xs = P.groups.map((x) => x.n), S = P.S, m = P.method;
+    const Ptot = xs.reduce((a, b) => a + b, 0n);
+    const res = {};
+    for (const id of MID) res[id] = allocate(xs, S, id);
+    const ham = res.ham;
+    /* 应得份额与四舍五入 */
+    const quota = xs.map((x) => ({ n: S * x, d: Ptot }));
+    const rounded = xs.map((x) => { const q2 = (2n * S * x + Ptot) / (2n * Ptot); return q2; });
+    const roundSum = rounded.reduce((a, b) => a + b, 0n);
+    const main = res[m].seats;
+    const same = MID.every((id) => res[id].seats.every((v, i) => v === main[i]));
+    const sameAll = MID.filter((id) => res[id].seats.every((v, i) => v === main[i]));
+    /* 零头：最大余数法下谁拿了 */
+    const floorSum = xs.reduce((a, x) => a + (S * x) / Ptot, 0n);
+    const leftover = S - floorSum;
+    const leftTo = ham.order.slice(0, Number(leftover)).map((o) => o.i); /* 按小数部分从大到小 */
+    /* 扫描 S-5..S+5 */
+    const scan = [];
+    for (let t = S - 5n; t <= S + 5n; t++) {
+      if (t < 1n || t > BigInt(MAX_S) + 10n) continue;
+      const a = allocate(xs, t, m).seats;
+      scan.push({ S: t, seats: a });
+    }
+    scan.forEach((r, k) => { r.drop = k ? r.seats.map((v, i) => v < scan[k - 1].seats[i] && r.S === scan[k - 1].S + 1n) : r.seats.map(() => false); });
+    const top = S + 10n;
+    const para = paradoxes(xs, 'ham', top);
+    /* 每组：实际 vs 应得 */
+    const rows = P.groups.map((gr, i) => ({ i, name: gr.name, n: gr.n, quota: quota[i], round: rounded[i],
+      ham: res.ham.seats[i], dh: res.dh.seats[i], sl: res.sl.seats[i], main: main[i], frac: (S * gr.n) % Ptot }));
+    /* 每个名额代表多少人（主用分法） */
+    let mineR = null;
+    if (P.mine != null) {
+      const i = P.mine;
+      mineR = { i, name: P.groups[i].name, n: xs[i], seats: main[i], gain: gainNeed(xs, S, m, i), lose: loseNeed(xs, S, m, i),
+        other: MID.filter((id) => id !== m).map((id) => ({ id, seats: res[id].seats[i] })) };
+    }
+    const R = { ok: true, P, S, m, Ptot, xs, res, main, same, sameAll, quota, rounded, roundSum, leftover, leftTo, scan, para, rows, mine: mineR, U: P.unit, tie: res[m].tie };
+    R.headline = headline(R); R.facts = facts(R);
+    return R;
+  }
+
+  const q2 = (q) => dec(q.n, q.d, 2);
+  /* 小数部分（0 ≤ r/P < 1）与「应得」同样四舍五入到 2 位；进到 1.00 时写 >0.99，非 0 舍成 0 时写 <0.01 */
+  function fracStr(r, P) { const v = (200n * r + P) / (2n * P); if (v >= 100n) return '>0.99'; if (r > 0n && v === 0n) return '<0.01'; return '0.' + v.toString().padStart(2, '0'); }
+  const seatList = (R, seats) => R.P.groups.map((g, i) => g.name + ' ' + nn(seats[i])).join('、');
+  function headline(R) {
+    let h = '按' + MNAME[R.m] + '分 ' + nn(R.S) + ' 个名额：' + seatList(R, R.main) + '。';
+    if (R.same) h += '三种分法结果一样，零头没有争议。';
+    else {
+      const diff = R.P.groups.map((g, i) => i).filter((i) => !(R.res.ham.seats[i] === R.res.dh.seats[i] && R.res.dh.seats[i] === R.res.sl.seats[i]));
+      h += '换分法会变：' + diff.map((i) => R.P.groups[i].name + ' ' + MID.map((id) => nn(R.res[id].seats[i])).join('/')).join('，') + '（最大余数/最高平均数/奇数除数）。';
+    }
+    return h;
+  }
+  function facts(R) {
+    const F = [];
+    const G = R.P.groups;
+    F.push(G.length + ' 组共 ' + nn(R.Ptot) + ' ' + R.U + '，平均每个名额对应 ' + dec(R.Ptot, R.S, 2) + ' ' + R.U + '。');
+    F.push('按比例应得：' + G.map((g, i) => g.name + ' ' + q2(R.quota[i])).join('、') + '。');
+    if (R.leftover > 0n) {
+      F.push('先给整数部分共 ' + nn(R.S - R.leftover) + ' 个，剩 ' + nn(R.leftover) + ' 个零头；最大余数法把它给了小数部分最大的：' + R.leftTo.map((i) => G[i].name + '（小数 ' + fracStr(R.rows[i].frac, R.Ptot) + '）').join('、') + '。');
+    } else F.push('每组应得都是整数，没有零头。');
+    if (R.roundSum !== R.S) F.push('直接四舍五入合计 ' + nn(R.roundSum) + ' 个，比总名额' + (R.roundSum > R.S ? '多 ' + nn(R.roundSum - R.S) : '少 ' + nn(R.S - R.roundSum)) + ' 个，所以不能直接四舍五入。');
+    else F.push('直接四舍五入合计正好 ' + nn(R.S) + ' 个，这次碰巧对得上。');
+    if (R.tie) F.push('注意：' + MNAME[R.m] + '在最后一个名额上有并列，按「人多的组先得、再按表里靠前」决定；换个并列规则结果可能不同。');
+    const near = R.para.filter((p) => p.from >= R.S - 5n && p.to <= R.S + 5n);
+    if (R.para.length) {
+      const show = (near.length ? near : R.para).slice(0, 3);
+      F.push('最大余数法有个怪处：总名额 1–' + nn(R.S + 10n) + ' 里有 ' + R.para.length + ' 处「多 1 个名额、某组反而少 1 个」，例如 ' + show.map((p) => nn(p.from) + '→' + nn(p.to) + ' 个时' + G[p.i].name + ' ' + nn(p.a) + '→' + nn(p.b)).join('；') + '。两种除数法不会这样。');
+    } else F.push('总名额 1–' + nn(R.S + 10n) + ' 里，最大余数法没有出现「多 1 个名额、某组反而少」。');
+    if (R.mine) {
+      const M = R.mine, gn = M.gain, ls = M.lose;
+      let t = '我这组（' + M.name + '，' + nn(M.n) + ' ' + R.U + '）按' + MNAME[R.m] + '得 ' + nn(M.seats) + ' 个';
+      t += '（' + M.other.map((o) => MNAME[o.id] + ' ' + nn(o.seats)).join('、') + '）；';
+      t += gn.need != null ? '其他组不变，再多 ' + nn(gn.need) + ' ' + R.U + '就到 ' + nn(gn.next) + ' 个' : gn.why === 'all' ? '已经拿了全部名额' : '加到上限也多不了';
+      t += ls.need != null ? '；少 ' + nn(ls.need) + ' ' + R.U + '会掉到 ' + nn(ls.next) + ' 个。' : '。';
+      F.push(t);
+    }
+    return F;
+  }
+
+  /* —— 改法：点了直接改输入 —— */
+  function suggestions(s, R) {
+    if (!R || !R.ok) return [];
+    const out = [];
+    const mk = (text, apply) => { const t = apply(JSON.parse(JSON.stringify(s))); const r = calculate(t); if (r.ok) out.push({ text, apply, R2: r }); };
+    const G = R.P.groups;
+    if (R.mine) {
+      const i = R.mine.i, cur = R.main[i];
+      const better = MID.filter((id) => id !== R.m && R.res[id].seats[i] > cur).sort((a, b) => (R.res[b].seats[i] > R.res[a].seats[i] ? 1 : -1))[0];
+      if (better) mk('换成' + MNAME[better] + '：' + R.mine.name + ' ' + nn(cur) + ' → ' + nn(R.res[better].seats[i]) + ' 个', (st) => { st.method = better; return st; });
+      const gn = R.mine.gain;
+      if (gn.need != null && gn.to <= BigInt(MAX_N)) mk(R.mine.name + ' ' + nn(R.mine.n) + ' → ' + nn(gn.to) + ' ' + R.U + '（多 ' + nn(gn.need) + '）：名额 ' + nn(cur) + ' → ' + nn(gn.next) + ' 个', (st) => { st.groups[i].n = gn.to.toString(); return st; });
+      /* 总名额在 ±5 内最近的、我这组更多的 */
+      const cand = R.scan.filter((r) => r.S !== R.S && r.seats[i] > cur).sort((a, b) => { const da = a.S > R.S ? a.S - R.S : R.S - a.S, db = b.S > R.S ? b.S - R.S : R.S - b.S; return da === db ? (a.S < b.S ? -1 : 1) : (da < db ? -1 : 1); })[0];
+      if (cand) mk('总名额 ' + nn(R.S) + ' → ' + nn(cand.S) + '：' + R.mine.name + ' ' + nn(cur) + ' → ' + nn(cand.seats[i]) + ' 个', (st) => { st.seats = cand.S.toString(); return st; });
+    }
+    if (out.length < 3 && !R.same) {
+      const other = MID.filter((id) => id !== R.m && !R.res[id].seats.every((v, k) => v === R.main[k]))[0];
+      if (other && !out.some((o) => o.R2.m === other && o.R2.S === R.S)) mk('看看' + MNAME[other] + '怎么分：' + seatList(R, R.res[other].seats), (st) => { st.method = other; return st; });
+    }
+    if (out.length < 3) {
+      const d = R.scan.find((r) => r.drop.some(Boolean));
+      if (d && d.S !== R.S) mk('总名额改成 ' + nn(d.S) + '：看「多 1 个名额、' + G[d.drop.indexOf(true)].name + '反而少 1 个」', (st) => { st.seats = d.S.toString(); return st; });
+    }
+    return out.slice(0, 3);
+  }
+
+  /* —— 导出 —— */
+  const HEAD = ['组', '数量', '应得', '四舍五入', '最大余数', '最高平均数', '奇数除数'];
+  function tableRows(R) {
+    return R.rows.map((r) => [r.name, nn(r.n), q2(r.quota), nn(r.round), nn(r.ham), nn(r.dh), nn(r.sl)]);
+  }
+  function totalRow(R) { return ['合计', nn(R.Ptot), nn(R.S) + '.00', nn(R.roundSum), nn(R.S), nn(R.S), nn(R.S)]; }
+  const csvCell = (v) => { const t = String(v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  function toCSV(R, stamp) {
+    const L = ['导出时间,' + csvCell(stamp), '总名额,' + R.S + ',主用分法,' + MNAME[R.m], HEAD.join(',')];
+    tableRows(R).forEach((r) => L.push(r.map(csvCell).join(',')));
+    L.push(totalRow(R).map(csvCell).join(','));
+    L.push('', ['总名额（' + MNAME[R.m] + '）'].concat(R.P.groups.map((g) => g.name)).map(csvCell).join(','));
+    R.scan.forEach((r) => L.push([r.S.toString()].concat(r.seats.map((v, i) => v.toString() + (r.drop[i] ? '↓' : ''))).map(csvCell).join(',')));
+    return '\ufeff' + L.join('\n') + '\n';
+  }
+  function toMD(R, stamp, sgs) {
+    const L = ['# 名额的零头' + (R.P.label ? '：' + R.P.label : ''), '', '导出时间：' + stamp + '。', '', '**' + R.headline + '**', ''];
+    R.facts.forEach((f) => L.push('- ' + f));
+    L.push('', '## 三种分法对照', '', '| ' + HEAD.join(' | ') + ' |', '|' + HEAD.map(() => '---').join('|') + '|');
+    tableRows(R).concat([totalRow(R)]).forEach((r) => L.push('| ' + r.join(' | ') + ' |'));
+    L.push('', '## 总名额加减（' + MNAME[R.m] + '）', '', '| 总名额 | ' + R.P.groups.map((g) => g.name).join(' | ') + ' |', '|---|' + R.P.groups.map(() => '---').join('|') + '|');
+    R.scan.forEach((r) => L.push('| ' + r.S + ' | ' + r.seats.map((v, i) => v + (r.drop[i] ? ' ↓' : '')).join(' | ') + ' |'));
+    if (sgs && sgs.length) { L.push('', '## 改一处试试', ''); sgs.forEach((x) => L.push('- ' + x.text)); }
+    L.push('', '> 只按你填的人数和总名额算；并列时人多的组先得、再按表里靠前。不内置任何真实选举或配额规则，不判断哪种分法更公平。默认是虚构例子。');
+    return L.join('\n') + '\n';
+  }
+  function toJSON(s, R, stamp) {
+    return JSON.stringify({ app: '名额的零头', exported_at: stamp, input: s, result: R && R.ok ? {
+      seats: R.S.toString(), method: R.m, unit: R.U, total: R.Ptot.toString(),
+      groups: R.rows.map((r) => ({ name: r.name, n: r.n.toString(), quota: q2(r.quota), round: r.round.toString(), ham: r.ham.toString(), dh: r.dh.toString(), sl: r.sl.toString() })),
+      same_all_methods: R.same, round_sum: R.roundSum.toString(), tie: R.tie,
+      paradox_hamilton: R.para.map((p) => ({ from: p.from.toString(), to: p.to.toString(), group: R.P.groups[p.i].name, before: p.a.toString(), after: p.b.toString() })),
+    } : null }, null, 2);
+  }
+
+  const API = { dec, pct, nn, fracStr, MAX_GROUPS, MAX_N, MAX_S, METHODS, MID, MNAME, DEFAULT, PRESETS, parse, hamilton, divisor, allocate,
+    seatsOf, gainNeed, loseNeed, paradoxes, calculate, suggestions, HEAD, tableRows, totalRow, toCSV, toMD, toJSON };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.AppCore = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* 名额的零头 · 界面层 */
+(function () {
+  'use strict';
+  const C = window.AppCore;
+  const KEY = 'quota-leftover:v1';
+  const NAME = '名额的零头';
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const FF = '"PingFang SC","Microsoft YaHei",sans-serif';
+  let state = copy(C.DEFAULT);
+  let last = null, lastSg = [];
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ } }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.groups) || !o.groups.length) return null;
+      const str = (v) => { if (v != null && typeof v === 'object') throw new Error('obj'); return v == null ? '' : String(v).slice(0, 60); };
+      return { label: str(o.label), unit: str(o.unit), seats: str(o.seats), method: str(o.method), mine: str(o.mine),
+        groups: o.groups.slice(0, C.MAX_GROUPS).map((r) => {
+          if (!r || typeof r !== 'object' || Array.isArray(r)) throw new Error('row');
+          return { name: str(r.name), n: str(r.n) };
+        }) };
+    } catch (e) { return null; }
+  }
+
+  /* —— 输入区 —— */
+  function buildSheet() {
+    $('sheet').innerHTML = state.groups.map((r, i) => '<tr>' +
+      '<td><input id="g' + i + '-name" maxlength="20" placeholder="第 ' + (i + 1) + ' 组" value="' + esc(r.name) + '"></td>' +
+      '<td><input id="g' + i + '-n" inputmode="numeric" value="' + esc(r.n) + '"></td>' +
+      '<td class="me"><input type="radio" name="mine" id="g' + i + '-me" value="' + i + '"' + (String(state.mine) === String(i) ? ' checked' : '') + ' title="我这组"></td>' +
+      '<td class="del">' + (state.groups.length > 1 ? '<button class="x" data-del="' + i + '" title="删掉这组">删</button>' : '') + '</td></tr>').join('');
+    $('addRow').disabled = state.groups.length >= C.MAX_GROUPS;
+  }
+  function buildMethods() {
+    $('methods').innerHTML = C.METHODS.map((m) => '<label class="' + (state.method === m.id ? 'on' : '') + '"><input type="radio" name="method" id="m-' + m.id + '" value="' + m.id + '"' + (state.method === m.id ? ' checked' : '') + '><span>' + esc(m.name) + '<small>' + esc(m.note) + '</small></span></label>').join('');
+  }
+  function fillTop() { $('label').value = state.label; $('seats').value = state.seats; $('unit').value = state.unit || ''; }
+  function buildAll() { fillTop(); buildMethods(); buildSheet(); }
+
+  /* —— 输出 —— */
+  function cmpHTML(R) {
+    const head = C.HEAD.slice(); head[1] = R.U === '人' ? '人数' : '数量（' + R.U + '）';
+    const mainCol = 4 + C.MID.indexOf(R.m);
+    let h = '<tr>' + head.map((x, j) => '<th' + (j === mainCol ? ' class="main"' : '') + '>' + esc(x).replace(/^(最大|最高|奇数|四舍)/, '$1<wbr>') + '</th>').join('') + '</tr>';
+    C.tableRows(R).forEach((r, i) => {
+      const rr = R.rows[i], diff = !(rr.ham === rr.dh && rr.dh === rr.sl);
+      h += '<tr' + (R.mine && R.mine.i === i ? ' class="mine"' : '') + '>' + r.map((v, j) => '<td' + (j === 0 ? ' title="' + esc(v) + '"' : '') + ((j === mainCol || (diff && j >= 4)) ? ' class="' + (j === mainCol ? 'main' : '') + (diff && j >= 4 ? ' diff' : '') + '"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>';
+    });
+    const t = C.totalRow(R);
+    h += '<tr class="sum">' + t.map((v, j) => '<td' + (j === 3 && R.roundSum !== R.S ? ' class="off"' : j === mainCol ? ' class="main"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>';
+    return h;
+  }
+  function fracHTML(R) {
+    const ord = R.res.ham.order, L = Number(R.leftover);
+    if (!L) return '<p class="muted">每组应得都是整数，没有零头可分。</p>';
+    return ord.map((o, k) => {
+      const r = R.rows[o.i], w = Number((r.frac * 10000n) / R.Ptot) / 100;
+      return '<div class="fr' + (k < L ? ' got' : '') + '"><span class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '</span><span class="bar"><i style="width:' + w + '%"></i></span><span class="v">' + C.fracStr(r.frac, R.Ptot) + '</span></div>';
+    }).join('');
+  }
+  function scanHTML(R) {
+    let h = '<tr><th>总名额</th>' + R.P.groups.map((g) => '<th title="' + esc(g.name) + '">' + esc(g.name) + '</th>').join('') + '</tr>';
+    R.scan.forEach((r) => {
+      h += '<tr' + (r.S === R.S ? ' class="cur"' : '') + '><td>' + C.nn(r.S) + '</td>' + r.seats.map((v, i) => '<td' + (r.drop[i] ? ' class="drop" title="比上一行少了"' : '') + '>' + C.nn(v) + (r.drop[i] ? ' ↓' : '') + '</td>').join('') + '</tr>';
+    });
+    return h;
+  }
+
+  function render() {
+    document.querySelectorAll('.bad').forEach((e) => e.classList.remove('bad'));
+    const R = C.calculate(state);
+    last = R; save();
+    $('nHead').textContent = (state.unit || '').trim() && state.unit.trim() !== '人' ? '数量（' + state.unit.trim() + '）' : '人数';
+    if (!R.ok) {
+      R.errs.forEach((e) => { const el = e.f && $(e.f); if (el) el.classList.add('bad'); });
+      $('error').textContent = R.errs.map((e) => e.m).join(' '); $('error').style.display = 'block';
+      $('out').style.display = 'none'; lastSg = []; return;
+    }
+    $('error').style.display = 'none'; $('error').textContent = ''; $('out').style.display = '';
+    $('title').textContent = R.P.label || '这次分名额';
+    $('big').textContent = R.headline;
+    $('facts').innerHTML = R.facts.map((f) => '<li>' + esc(f) + '</li>').join('');
+    $('cmp').innerHTML = cmpHTML(R);
+    $('frac').innerHTML = fracHTML(R);
+    $('fracNote').textContent = R.leftover > 0n ? '先给整数部分共 ' + C.nn(R.S - R.leftover) + ' 个，剩 ' + C.nn(R.leftover) + ' 个，深色的拿到了。小数部分四舍五入到两位显示，比较时用的是精确值。' : '';
+    $('scanTitle').textContent = '总名额多几个、少几个（按' + C.MNAME[R.m] + '）';
+    $('scan').innerHTML = scanHTML(R);
+    lastSg = C.suggestions(state, R);
+    $('sugCard').style.display = lastSg.length ? '' : 'none';
+    $('sugs').innerHTML = lastSg.map((g, i) => '<div class="sug"><span>' + esc(g.text) + '</span><button class="ghost" data-sg="' + i + '">代进去</button></div>').join('');
+  }
+
+  /* —— 结果卡 PNG —— */
+  function wrap(g, text, maxW) {
+    const out = []; let line = '';
+    const toks = String(text).match(/[<>]?\d[\d,.]*%?|[^]/gu) || [];
+    for (const tk of toks) {
+      if (g.measureText(line + tk).width > maxW && line && !/^[，。；：、）%]$/.test(tk)) { out.push(line); line = tk; } else line += tk;
+    }
+    if (line) out.push(line); return out;
+  }
+  function clip(g, t, w) { if (g.measureText(t).width <= w) return t; let s = t; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+  function cardCanvas(R) {
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#f4f0e8'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#3b2a1a'; g.fillRect(0, 0, W, 330);
+    g.textBaseline = 'top'; g.textAlign = 'left';
+    g.fillStyle = '#f7efe2'; g.font = 'bold 50px ' + FF; g.fillText(NAME, 60, 44);
+    g.font = '28px ' + FF; g.fillStyle = '#d9c3a3';
+    g.fillText(clip(g, (R.P.label || '这次分名额') + ' · ' + C.nn(R.S) + ' 个名额', W - 120), 60, 112);
+    g.font = 'bold 32px ' + FF; g.fillStyle = '#ffd98a';
+    const hl = wrap(g, R.headline, W - 120), hlMax = 4;
+    hl.slice(0, hlMax).forEach((l, i) => g.fillText(i === hlMax - 1 && hl.length > hlMax ? clip(g, l + '……', W - 120) : l, 60, 164 + i * 42));
+    /* 对照表 */
+    let y = 360;
+    g.fillStyle = '#2a2620'; g.font = 'bold 28px ' + FF; g.fillText('三种分法并排', 60, y); y += 48;
+    const cols = ['组', '应得', '最大余数', '最高平均数', '奇数除数'];
+    const cx = [60, 400, 560, 730, 900], cr = [false, true, true, true, true];
+    const nR = R.rows.length, rh = Math.min(46, Math.floor(400 / (nR + 2)));
+    const fs = Math.min(26, rh - 12);
+    const mainJ = 2 + C.MID.indexOf(R.m);
+    g.fillStyle = '#fbf1e3'; g.fillRect(cx[mainJ] - 70, y - 6, 160, rh * (nR + 2) + 4);
+    g.font = fs * 0.85 + 'px ' + FF; g.fillStyle = '#6c6356';
+    cols.forEach((c, j) => { g.textAlign = cr[j] ? 'right' : 'left'; g.fillText(c, cr[j] ? cx[j] + 80 : cx[j], y); });
+    y += rh;
+    R.rows.forEach((r) => {
+      const diff = !(r.ham === r.dh && r.dh === r.sl);
+      const vals = [r.name, C.tableRows(R)[r.i][2], C.nn(r.ham), C.nn(r.dh), C.nn(r.sl)];
+      g.strokeStyle = '#e6dccb'; g.beginPath(); g.moveTo(60, y - 6); g.lineTo(W - 60, y - 6); g.stroke();
+      vals.forEach((v, j) => {
+        g.textAlign = cr[j] ? 'right' : 'left';
+        g.font = (j === mainJ ? 'bold ' : '') + fs + 'px ' + FF;
+        g.fillStyle = j >= 2 && diff ? '#a1361f' : '#2a2620';
+        g.fillText(j === 0 ? clip(g, (R.mine && R.mine.i === r.i ? '★ ' : '') + v, 300) : v, cr[j] ? cx[j] + 80 : cx[j], y);
+      });
+      y += rh;
+    });
+    g.textAlign = 'left'; g.font = 'bold ' + fs + 'px ' + FF; g.fillStyle = '#2a2620';
+    g.fillText('合计 ' + C.nn(R.Ptot) + ' ' + R.U, 60, y);
+    g.textAlign = 'right'; g.fillStyle = R.roundSum !== R.S ? '#a1361f' : '#2a2620'; g.font = fs * 0.85 + 'px ' + FF;
+    g.fillText('四舍五入合计 ' + C.nn(R.roundSum) + ' 个', cx[1] + 80, y);
+    y += rh + 20; g.textAlign = 'left';
+    /* 要点 */
+    g.font = '23px ' + FF; g.fillStyle = '#3e372d';
+    const fl = []; for (const f of R.facts.slice(2)) fl.push(...wrap(g, '· ' + f, W - 120));
+    const room = Math.max(0, Math.floor((H - 90 - y) / 33));
+    const factRoom = Math.max(0, Math.min(room, Math.floor((H - 90 - y - 230) / 33)));
+    const fShow = fl.length <= factRoom ? fl.length : factRoom;
+    fl.slice(0, fShow).forEach((l, i) => { g.fillText(i === fShow - 1 && fl.length > fShow ? clip(g, l + '……', W - 120) : l, 60, y); y += 33; });
+    /* 总名额加减（围绕当前总名额，按剩余高度取行数） */
+    y += 18;
+    const srh = 30, avail = H - 80 - y - 40;
+    const nRows = Math.min(R.scan.length, Math.floor(avail / srh));
+    if (nRows >= 3) {
+      const ci = R.scan.findIndex((r) => r.S === R.S);
+      let a = Math.max(0, ci - Math.floor(nRows / 2)); a = Math.min(a, R.scan.length - nRows);
+      const rowsS = R.scan.slice(a, a + nRows);
+      g.fillStyle = '#2a2620'; g.font = 'bold 24px ' + FF; g.textAlign = 'left';
+      g.fillText('总名额多几个、少几个（' + C.MNAME[R.m] + '，红 = 多 1 个反而少）', 60, y); y += 40;
+      const nG = R.P.groups.length, x0 = 170, cw = (W - 60 - x0) / nG, sf = Math.min(21, Math.max(13, Math.floor(cw / 4.2)));
+      g.font = sf + 'px ' + FF; g.fillStyle = '#6c6356'; g.textAlign = 'right';
+      g.fillText('总名额', x0 - 20, y);
+      R.P.groups.forEach((gr, i) => g.fillText(clip(g, gr.name, cw - 8), x0 + cw * (i + 1) - 6, y));
+      y += srh;
+      rowsS.forEach((r) => {
+        if (r.S === R.S) { g.fillStyle = '#fbf1e3'; g.fillRect(60, y - 4, W - 120, srh); }
+        g.fillStyle = '#2a2620'; g.font = (r.S === R.S ? 'bold ' : '') + sf + 'px ' + FF; g.textAlign = 'right';
+        g.fillText(C.nn(r.S), x0 - 20, y);
+        r.seats.forEach((v, i) => {
+          if (r.drop[i]) { g.fillStyle = '#fde3dc'; g.fillRect(x0 + cw * i + 2, y - 4, cw - 4, srh); }
+          g.fillStyle = r.drop[i] ? '#a1361f' : '#2a2620';
+          g.fillText(C.nn(v) + (r.drop[i] ? '↓' : ''), x0 + cw * (i + 1) - 6, y);
+        });
+        y += srh;
+      });
+      g.textAlign = 'left';
+    }
+    g.font = '18px ' + FF; g.fillStyle = '#7d7366';
+    g.fillText('只按填的数量和总名额算；并列时数量多的组先得。不代表任何真实选举或配额规则。', 60, H - 52);
+    return cv;
+  }
+
+  function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+
+  /* —— 事件 —— */
+  document.addEventListener('input', (e) => {
+    const id = e.target.id; if (!id) return;
+    if (id === 'label' || id === 'seats' || id === 'unit') state[id] = e.target.value;
+    else { const m = /^g(\d+)-(name|n)$/.exec(id); if (!m || !state.groups[+m[1]]) return; state.groups[+m[1]][m[2]] = e.target.value; }
+    render();
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.name === 'method') { state.method = t.value; buildMethods(); render(); }
+    else if (t.name === 'mine') { state.mine = t.value; render(); }
+  });
+  $('sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-del]'); if (!b || state.groups.length <= 1) return;
+    const k = +b.dataset.del; state.groups.splice(k, 1);
+    if (state.mine !== '') { const m = +state.mine; state.mine = m === k ? '' : m > k ? String(m - 1) : state.mine; }
+    buildSheet(); render();
+  });
+  $('addRow').addEventListener('click', () => { if (state.groups.length >= C.MAX_GROUPS) return; state.groups.push({ name: '', n: '10' }); buildSheet(); render(); });
+  $('noMine').addEventListener('click', () => { state.mine = ''; buildSheet(); render(); });
+  $('sugs').addEventListener('click', (e) => { const b = e.target.closest('button[data-sg]'); if (!b) return; const s = lastSg[+b.dataset.sg]; if (!s) return; state = s.apply(state); buildAll(); render(); });
+  $('presets').innerHTML = C.PRESETS.map((p, i) => '<button class="ghost" data-pre="' + i + '">' + esc(p[0]) + '</button>').join('');
+  $('presets').addEventListener('click', (e) => { const b = e.target.closest('button[data-pre]'); if (!b) return; state = copy(C.PRESETS[+b.dataset.pre][1]); buildAll(); render(); });
+  $('reset').addEventListener('click', () => { state = copy(C.DEFAULT); buildAll(); render(); });
+  $('dlCSV').addEventListener('click', () => { if (last && last.ok) download(NAME + '.csv', new Blob([C.toCSV(last, stamp())], { type: 'text/csv;charset=utf-8' })); });
+  $('dlMD').addEventListener('click', () => { if (last && last.ok) download(NAME + '.md', new Blob([C.toMD(last, stamp(), lastSg)], { type: 'text/markdown;charset=utf-8' })); });
+  $('dlJSON').addEventListener('click', () => { download(NAME + '-备份.json', new Blob([C.toJSON(state, last, stamp())], { type: 'application/json' })); });
+  $('dlPNG').addEventListener('click', () => { if (last && last.ok) cardCanvas(last).toBlob((b) => download(NAME + '-1080x1350.png', b), 'image/png'); });
+
+  state = load() || copy(C.DEFAULT);
+  buildAll(); render();
+  window.__ex = { state: () => state, last: () => last && last.ok, DEFAULT: C.DEFAULT, presets: C.PRESETS };
+})();
+
+  </script>
+</body>
+</html>
